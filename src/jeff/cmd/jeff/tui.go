@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -21,13 +22,13 @@ func newChatCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runTUI(ctx)
+			return runTUI(cmd.Context(), ctx)
 		},
 	}
 	return cmd
 }
 
-func runTUI(ctx *commandContext) error {
+func runTUI(runCtx context.Context, ctx *commandContext) error {
 	cfg, err := ctx.loadConfig()
 	if err != nil {
 		return err
@@ -41,6 +42,10 @@ func runTUI(ctx *commandContext) error {
 	codexBinary := cfg.CodexBinary
 	if codexBinary == "" {
 		codexBinary = "codex"
+	}
+
+	if err := ensureChatVaultlineStore(runCtx, ctx); err != nil {
+		return err
 	}
 
 	args := codexYoloArgs(

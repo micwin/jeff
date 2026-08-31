@@ -17,6 +17,9 @@ Rules:
   castle.
 - When the user gives an unqualified secret id for Jeff-owned data, assume the
   `jeff:` store prefix.
+- `jeff chat` prepares the local `jeff` store at startup. It registers or
+  creates the store if needed, tries Jeff's configured transient unseal, and
+  falls back to an interactive passphrase prompt before Codex starts.
 - Never store secrets in prompts, memory files, command files, logs, release
   notes, or repo files.
 - Prefer existence checks and key discovery over value reads.

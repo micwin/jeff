@@ -103,6 +103,42 @@ func ensureJeffVaultlineStore(ctx context.Context, cc *commandContext, cfg *conf
 	return unsealJeffVaultlineStore(ctx, runner, baseArgs, passphrase)
 }
 
+func ensureChatVaultlineStore(ctx context.Context, cc *commandContext) error {
+	cfg, err := cc.loadConfig()
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(cfg.Vaultline.Addr) == "" && strings.TrimSpace(cfg.Vaultline.JeffStorePassphrase) == "" {
+		return nil
+	}
+	runner, err := vaultlineRunnerFor(ctx, vaultlineUseAuto)
+	if err != nil {
+		return warnChatVaultlineUnavailable(cc, err)
+	}
+	addr := strings.TrimSpace(cfg.Vaultline.Addr)
+	baseArgs := vaultlineBaseArgs(addr)
+	if err := ensureVaultlineDaemon(ctx, runner, baseArgs); err != nil {
+		return warnChatVaultlineUnavailable(cc, err)
+	}
+	if err := ensureJeffVaultlineStore(ctx, cc, cfg, addr, runner, baseArgs); err == nil {
+		return nil
+	}
+	info, showErr := showJeffVaultlineStore(ctx, runner, baseArgs)
+	if showErr != nil {
+		return err
+	}
+	if info == nil || !info.Sealed {
+		return err
+	}
+	fmt.Fprintln(cc.stderr, "Jeff Vaultline store is sealed; enter its passphrase to unlock it.")
+	return promptUnsealJeffVaultlineStore(ctx, runner, baseArgs, cc)
+}
+
+func warnChatVaultlineUnavailable(cc *commandContext, err error) error {
+	fmt.Fprintf(cc.stderr, "Warning: Jeff Vaultline store was not prepared: %v\n", err)
+	return nil
+}
+
 func vaultlineBaseArgs(addr string) []string {
 	if strings.TrimSpace(addr) == "" {
 		return nil
@@ -185,6 +221,24 @@ func unsealJeffVaultlineStore(ctx context.Context, runner *vaultlineRunner, base
 	if err := runner.Run(ctx, append(baseArgs, "store", "unseal", vaultlineStoreName, "--value", passphrase, "--transient"), sidecars.Stdio{
 		Stdout: io.Discard,
 		Stderr: io.Discard,
+	}); err != nil {
+		return fmt.Errorf("unseal Jeff Vaultline store: %w", err)
+	}
+	info, err := showJeffVaultlineStore(ctx, runner, baseArgs)
+	if err != nil {
+		return err
+	}
+	if info.Sealed {
+		return errors.New("Jeff Vaultline store is still sealed after unseal")
+	}
+	return nil
+}
+
+func promptUnsealJeffVaultlineStore(ctx context.Context, runner *vaultlineRunner, baseArgs []string, cc *commandContext) error {
+	if err := runner.Run(ctx, append(baseArgs, "store", "unseal", vaultlineStoreName, "--prompt-passphrase", "--transient"), sidecars.Stdio{
+		Stdin:  cc.stdin,
+		Stdout: cc.stdout,
+		Stderr: cc.stderr,
 	}); err != nil {
 		return fmt.Errorf("unseal Jeff Vaultline store: %w", err)
 	}

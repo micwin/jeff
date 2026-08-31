@@ -11,9 +11,12 @@ DATA_DIR="$SMOKEY_STATE_DIR/jeff-vl-data"
 CACHE_DIR="$SMOKEY_STATE_DIR/jeff-vl-cache"
 VAULTLINE_ADDR="127.0.0.1:18428"
 VAULTLINE_DIR="$SMOKEY_STATE_DIR/vaultline-daemon"
+CODEX_STUB="$SMOKEY_STATE_DIR/jeff-vl-codex-stub"
+CODEX_STUB_ARGS_FILE="$SMOKEY_STATE_DIR/jeff-vl-codex-args.log"
 
 export XDG_DATA_HOME="$DATA_DIR"
 export XDG_CACHE_HOME="$CACHE_DIR"
+export CODEX_STUB_ARGS_FILE
 
 cleanup() {
   if [[ -n "${VAULTLINE_PID:-}" ]]; then
@@ -106,6 +109,30 @@ if [[ "$named_secret_out" != "named-value" ]]; then
 fi
 
 echo "ok: jeff vl stores secrets in the jeff store"
+
+# Chat startup must leave Jeff-owned secrets available for the agent session.
+cp "$SMOKEY_TEST_DIR/codex_stub.sh" "$CODEX_STUB"
+chmod +x "$CODEX_STUB"
+"$JEFF_BIN" --config "$CONFIG_DIR" codex init --force stub-session --codex-binary "$CODEX_STUB" >/dev/null
+curl -fsS -X POST -H 'Content-Type: application/json' -d '{"keep_keys":true}' \
+  "http://$VAULTLINE_ADDR/api/v1/stores/jeff/seal" >/dev/null
+sealed_state=$(curl -fsS "http://$VAULTLINE_ADDR/api/v1/stores/jeff")
+if ! grep -q '"sealed":true' <<<"$sealed_state"; then
+  printf 'FAIL: test could not seal the Jeff store\n%s\n' "$sealed_state" >&2
+  exit 1
+fi
+chat_out=$("$JEFF_BIN" --config "$CONFIG_DIR" chat)
+if ! grep -q 'jeff sagt tschüß' <<<"$chat_out"; then
+  printf 'FAIL: chat did not finish successfully\n%s\n' "$chat_out" >&2
+  exit 1
+fi
+unsealed_state=$(curl -fsS "http://$VAULTLINE_ADDR/api/v1/stores/jeff")
+if ! grep -q '"sealed":false' <<<"$unsealed_state"; then
+  printf 'FAIL: chat did not unseal the Jeff store\n%s\n' "$unsealed_state" >&2
+  exit 1
+fi
+
+echo "ok: jeff chat unseals the managed Jeff store before Codex starts"
 
 # Jeff keeps the jeff-store passphrase in Jeff config, not Vaultline's store registry.
 if ! grep -q '"jeff_store_passphrase"' "$CONFIG_DIR/config.json"; then
