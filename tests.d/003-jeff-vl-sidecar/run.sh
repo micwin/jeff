@@ -110,10 +110,26 @@ fi
 
 echo "ok: jeff vl stores secrets in the jeff store"
 
+# Jeff keeps the jeff-store passphrase in Jeff config during managed setup.
+if ! grep -q '"jeff_store_passphrase"' "$CONFIG_DIR/config.json"; then
+  echo "FAIL: Jeff config missing managed Vaultline passphrase" >&2
+  exit 1
+fi
+if grep -q '"passphrase"' "$VAULTLINE_DIR/stores.json"; then
+  echo "FAIL: Vaultline store config unexpectedly contains a passphrase before remembered-unseal setup" >&2
+  exit 1
+fi
+test -f "$DATA_DIR/jeff/memcastle/jeff/vaultline/store/secrets/smokey-test.vlx"
+
+echo "ok: jeff vl keeps managed unseal material in Jeff config"
+
 # Chat startup must leave Jeff-owned secrets available for the agent session.
 cp "$SMOKEY_TEST_DIR/codex_stub.sh" "$CODEX_STUB"
 chmod +x "$CODEX_STUB"
 "$JEFF_BIN" --config "$CONFIG_DIR" codex init --force stub-session --codex-binary "$CODEX_STUB" >/dev/null
+jeff_store_passphrase=$(sed -n 's/.*"jeff_store_passphrase": "\([^"]*\)".*/\1/p' "$CONFIG_DIR/config.json")
+"$JEFF_BIN" --config "$CONFIG_DIR" vl store unseal jeff --value "$jeff_store_passphrase" --remember-passphrase >/dev/null
+sed -i 's/"jeff_store_passphrase": "[^"]*"/"jeff_store_passphrase": "stale-smokey-passphrase"/' "$CONFIG_DIR/config.json"
 curl -fsS -X POST -H 'Content-Type: application/json' -d '{"keep_keys":true}' \
   "http://$VAULTLINE_ADDR/api/v1/stores/jeff/seal" >/dev/null
 sealed_state=$(curl -fsS "http://$VAULTLINE_ADDR/api/v1/stores/jeff")
@@ -126,6 +142,10 @@ if ! grep -q 'jeff sagt tschüß' <<<"$chat_out"; then
   printf 'FAIL: chat did not finish successfully\n%s\n' "$chat_out" >&2
   exit 1
 fi
+if grep -q 'Enter passphrase' <<<"$chat_out"; then
+  printf 'FAIL: chat prompted despite remembered Vaultline unseal material\n%s\n' "$chat_out" >&2
+  exit 1
+fi
 unsealed_state=$(curl -fsS "http://$VAULTLINE_ADDR/api/v1/stores/jeff")
 if ! grep -q '"sealed":false' <<<"$unsealed_state"; then
   printf 'FAIL: chat did not unseal the Jeff store\n%s\n' "$unsealed_state" >&2
@@ -133,16 +153,3 @@ if ! grep -q '"sealed":false' <<<"$unsealed_state"; then
 fi
 
 echo "ok: jeff chat unseals the managed Jeff store before Codex starts"
-
-# Jeff keeps the jeff-store passphrase in Jeff config, not Vaultline's store registry.
-if ! grep -q '"jeff_store_passphrase"' "$CONFIG_DIR/config.json"; then
-  echo "FAIL: Jeff config missing managed Vaultline passphrase" >&2
-  exit 1
-fi
-if grep -q '"passphrase"' "$VAULTLINE_DIR/stores.json"; then
-  echo "FAIL: Vaultline store config unexpectedly contains a passphrase" >&2
-  exit 1
-fi
-test -f "$DATA_DIR/jeff/memcastle/jeff/vaultline/store/secrets/smokey-test.vlx"
-
-echo "ok: jeff vl keeps unseal material in Jeff config only"

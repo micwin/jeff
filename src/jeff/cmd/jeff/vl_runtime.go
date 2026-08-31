@@ -130,7 +130,6 @@ func ensureChatVaultlineStore(ctx context.Context, cc *commandContext) error {
 	if info == nil || !info.Sealed {
 		return err
 	}
-	fmt.Fprintln(cc.stderr, "Jeff Vaultline store is sealed; enter its passphrase to unlock it.")
 	return promptUnsealJeffVaultlineStore(ctx, runner, baseArgs, cc)
 }
 
@@ -235,6 +234,13 @@ func unsealJeffVaultlineStore(ctx context.Context, runner *vaultlineRunner, base
 }
 
 func promptUnsealJeffVaultlineStore(ctx context.Context, runner *vaultlineRunner, baseArgs []string, cc *commandContext) error {
+	if err := runner.Run(ctx, append(baseArgs, "store", "unseal", vaultlineStoreName), sidecars.Stdio{
+		Stdout: io.Discard,
+		Stderr: io.Discard,
+	}); err == nil {
+		return nil
+	}
+	fmt.Fprintln(cc.stderr, "Jeff Vaultline store is sealed; enter its passphrase to unlock it.")
 	if err := runner.Run(ctx, append(baseArgs, "store", "unseal", vaultlineStoreName, "--prompt-passphrase", "--transient"), sidecars.Stdio{
 		Stdin:  cc.stdin,
 		Stdout: cc.stdout,
