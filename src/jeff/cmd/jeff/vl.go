@@ -1,3 +1,5 @@
+// vl.go exposes the installed Vaultline CLI through Jeff with store defaults
+// and completion forwarding; it does not carry a Vaultline executable.
 package main
 
 import (
@@ -7,19 +9,13 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-
-	"jeff/internal/sidecars"
 )
 
 func newVaultlineCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "vl",
-		Short: "Run embedded Vaultline commands",
-		Long: "Run Vaultline commands.\n\n" +
-			"By default Jeff compares the bundled backpack Vaultline with a local " +
-			"`vaultline` binary in PATH and runs the newer one. Use " +
-			"`--use-backpack-version` to force the bundled copy or " +
-			"`--use-local-version` to force PATH lookup.",
+		Use:                "vl",
+		Short:              "Run installed Vaultline commands",
+		Long:               "Run the `vaultline` binary found in PATH. Vaultline must be installed separately.",
 		DisableFlagParsing: true,
 		SilenceUsage:       true,
 		Args:               cobra.ArbitraryArgs,
@@ -36,11 +32,11 @@ func newVaultlineCmd() *cobra.Command {
 }
 
 func runVaultline(runCtx context.Context, ctx *commandContext, args []string) error {
-	args, mode, err := normalizeVaultlineArgs(ctx, args)
+	args, err := normalizeVaultlineArgs(ctx, args)
 	if err != nil {
 		return err
 	}
-	runner, err := vaultlineRunnerFor(runCtx, mode)
+	runner, err := vaultlineRunnerFor()
 	if err != nil {
 		return err
 	}
@@ -56,18 +52,11 @@ func runVaultline(runCtx context.Context, ctx *commandContext, args []string) er
 }
 
 func runVaultlineCommand(runCtx context.Context, args []string, ctx *commandContext, runner *vaultlineRunner) error {
-	err := runner.Run(runCtx, args, sidecars.Stdio{
+	return runner.Run(runCtx, args, vaultlineStdio{
 		Stdin:  ctx.stdin,
 		Stdout: ctx.stdout,
 		Stderr: ctx.stderr,
 	})
-	if err == nil {
-		return nil
-	}
-	if vaultlineRunnerNotFound(err) {
-		return fmt.Errorf("vaultline sidecar is not embedded in this Jeff build; run scripts/build.sh to build Jeff with sidecars")
-	}
-	return err
 }
 
 func completeVaultline(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
@@ -84,11 +73,11 @@ func completeVaultline(cmd *cobra.Command, args []string, toComplete string) ([]
 			store:  store,
 		}
 	}
-	args, mode, err := normalizeVaultlineArgs(ctx, args)
+	args, err = normalizeVaultlineArgs(ctx, args)
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
-	runner, err := vaultlineRunnerFor(cmd.Context(), mode)
+	runner, err := vaultlineRunnerFor()
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -106,7 +95,7 @@ func completeVaultline(cmd *cobra.Command, args []string, toComplete string) ([]
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
-	items := sidecars.ParseLineCompletions(out, toComplete)
+	items := parseVaultlineLineCompletions(out, toComplete)
 	directive := cobra.ShellCompDirectiveNoFileComp
 	for _, item := range items {
 		if strings.HasSuffix(item, ":") || strings.HasSuffix(item, ".") {
@@ -129,37 +118,50 @@ func vaultlineRawPassthrough(args []string) bool {
 	}
 }
 
-func normalizeVaultlineArgs(ctx *commandContext, args []string) ([]string, vaultlineUseMode, error) {
+func normalizeVaultlineArgs(ctx *commandContext, args []string) ([]string, error) {
 	normalized := make([]string, 0, len(args))
-	mode := vaultlineUseAuto
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
 		case arg == "--config":
 			if i+1 >= len(args) {
-				return nil, mode, fmt.Errorf("--config requires a value")
+				return nil, fmt.Errorf("--config requires a value")
 			}
 			store, err := cachedStore(args[i+1])
 			if err != nil {
-				return nil, mode, err
+				return nil, err
 			}
 			ctx.store = store
 			i++
 		case strings.HasPrefix(arg, "--config="):
 			store, err := cachedStore(strings.TrimPrefix(arg, "--config="))
 			if err != nil {
-				return nil, mode, err
+				return nil, err
 			}
 			ctx.store = store
 		case arg == "--use-backpack-version" || arg == "--use--backpack-version":
-			mode = vaultlineUseBackpack
+			return nil, fmt.Errorf("--use-backpack-version is no longer supported; install Vaultline separately")
 		case arg == "--use-local-version":
-			mode = vaultlineUseLocal
+			return nil, fmt.Errorf("--use-local-version is no longer supported; Jeff always uses Vaultline from PATH")
 		default:
 			normalized = append(normalized, arg)
 		}
 	}
-	return normalized, mode, nil
+	return normalized, nil
+}
+
+func parseVaultlineLineCompletions(out []byte, prefix string) []string {
+	var result []string
+	for _, line := range strings.Split(strings.ReplaceAll(string(out), "\r\n", "\n"), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, ":") {
+			continue
+		}
+		if prefix == "" || strings.HasPrefix(line, prefix) {
+			result = append(result, line)
+		}
+	}
+	return result
 }
 
 func defaultVaultlineSecretStore(args []string) []string {

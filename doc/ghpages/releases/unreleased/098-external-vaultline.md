@@ -1,0 +1,1 @@
+- build: stop embedding Vaultline in Jeff; `jeff vl` and Vaultline-backed features now use the separately installed `vaultline` binary from `PATH`, while existing stores and completion forwarding remain intact.

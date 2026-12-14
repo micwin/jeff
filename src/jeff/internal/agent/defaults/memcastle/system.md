@@ -35,7 +35,7 @@ Rules:
 Useful commands:
 
 - `jeff execute <name> [args...]` runs stored Bash commands.
-- `jeff vl ...` accesses the embedded Vaultline sidecar.
+- `jeff vl ...` uses the separately installed Vaultline binary from `PATH`.
 - `jeff migrate` applies storage migrations.
 - `jeff memcastle status|tree|search|ask` inspects Jeff's persistent memory castle.
 - `jeff memcastle continuity import [path]` stores compact continuity notes in

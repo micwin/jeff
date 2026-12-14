@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smokey test: validates that Jeff can execute and complete the embedded Vaultline sidecar.
+# Smokey test: validates Jeff's external Vaultline bridge and completion.
 
 set -euo pipefail
 
@@ -26,45 +26,64 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Execute the embedded sidecar and expect Vaultline to report a semantic version.
+# Jeff must run the installed Vaultline binary rather than carrying another copy.
+installed_version=$(vaultline version)
 version_out=$("$JEFF_BIN" vl version)
-if [[ ! "$version_out" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  printf 'FAIL: unexpected vaultline version output: %s\n' "$version_out" >&2
+if [[ "$version_out" != "$installed_version" ]]; then
+  printf 'FAIL: Jeff did not use installed Vaultline\n' >&2
   exit 1
 fi
 
-echo "ok: jeff vl executes the embedded vaultline sidecar"
+echo "ok: jeff vl uses installed Vaultline"
 
-# Force both Vaultline selection modes so regressions in the manual switches are visible.
-backpack_out=$("$JEFF_BIN" vl --use-backpack-version version)
-if [[ ! "$backpack_out" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  printf 'FAIL: unexpected forced backpack vaultline version output: %s\n' "$backpack_out" >&2
+# A missing external binary must fail clearly; removed selection flags must not survive.
+if PATH="$SMOKEY_STATE_DIR/no-vaultline" "$JEFF_BIN" vl version >"$SMOKEY_STATE_DIR/missing-vaultline.out" 2>&1; then
+  echo "FAIL: Jeff ran Vaultline with no installed binary" >&2
   exit 1
 fi
-if command -v vaultline >/dev/null 2>&1; then
-  local_out=$("$JEFF_BIN" vl --use-local-version version)
-  if [[ ! "$local_out" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    printf 'FAIL: unexpected forced local vaultline version output: %s\n' "$local_out" >&2
-    exit 1
-  fi
+if ! grep -q 'vaultline binary not found in PATH' "$SMOKEY_STATE_DIR/missing-vaultline.out"; then
+  echo "FAIL: missing Vaultline error is unclear" >&2
+  exit 1
+fi
+if ! PATH="$SMOKEY_STATE_DIR/no-vaultline" "$JEFF_BIN" --version >/dev/null; then
+  echo "FAIL: Jeff itself should start without Vaultline" >&2
+  exit 1
+fi
+if "$JEFF_BIN" vl --use-backpack-version version >"$SMOKEY_STATE_DIR/removed-flag.out" 2>&1; then
+  echo "FAIL: removed backpack selection still works" >&2
+  exit 1
+fi
+if ! grep -q 'no longer supported' "$SMOKEY_STATE_DIR/removed-flag.out"; then
+  echo "FAIL: removed backpack selection error is unclear" >&2
+  exit 1
+fi
+if "$JEFF_BIN" vl --use-local-version version >"$SMOKEY_STATE_DIR/removed-flag.out" 2>&1; then
+  echo "FAIL: removed local selection still works" >&2
+  exit 1
+fi
+if ! grep -q 'no longer supported' "$SMOKEY_STATE_DIR/removed-flag.out"; then
+  echo "FAIL: removed local selection error is unclear" >&2
+  exit 1
 fi
 
-echo "ok: jeff vl supports explicit Vaultline version selection"
+echo "ok: missing Vaultline and removed flags fail clearly"
 
 # Start an isolated normal Vaultline daemon and point Jeff at it.
 mkdir -p "$CONFIG_DIR" "$VAULTLINE_DIR/stores"
 printf '{ "vaultline": { "addr": "%s" } }\n' "$VAULTLINE_ADDR" >"$CONFIG_DIR/config.json"
-"$JEFF_BIN" vl daemon \
+vaultline daemon \
   --addr "$VAULTLINE_ADDR" \
   --store-dir "$VAULTLINE_DIR/stores/default" \
   --config-file "$VAULTLINE_DIR/stores.json" &
 VAULTLINE_PID=$!
 for _ in $(seq 1 50); do
+  kill -0 "$VAULTLINE_PID"
   if curl -fsS "http://$VAULTLINE_ADDR/api/v1/health" >/dev/null 2>&1; then
     break
   fi
   sleep 0.1
 done
+kill -0 "$VAULTLINE_PID"
 curl -fsS "http://$VAULTLINE_ADDR/api/v1/health" >/dev/null
 
 echo "ok: test vaultline daemon is reachable"

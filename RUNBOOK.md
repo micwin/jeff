@@ -3,7 +3,7 @@
 Operational procedures for Jeff. Update this file whenever the release process, onboarding steps, or incident protocols change.
 
 ## 1. Onboarding
-1. Ensure access to the `jeff` [Vaultline](https://micwin.github.io/vaultline/) store. Existing Jeff stores are registered with `vaultline store add jeff <path>`; new stores are created by Jeff on first secret use.
+1. Install [Vaultline](https://micwin.github.io/vaultline/) separately so `vaultline` is in `PATH`, and ensure access to the `jeff` store. Existing Jeff stores are registered with `vaultline store add jeff <path>`; new stores are created by Jeff on first secret use. Jeff does not bundle Vaultline.
 2. Run `scripts/bootstrap-dev.sh` to install multi-language toolchains and sync Smokey.
 3. Verify `smokey --dir tests.d` executes the baseline suites (starting with `tests.d/000-*`). `[TODO] list expected baseline cases`
 4. Review `DEVELOPER.md` and AGENTS.md (if acting as an agent) before first commit.
@@ -11,8 +11,7 @@ Operational procedures for Jeff. Update this file whenever the release process, 
 ## 2. Build & Release Process
 1. Start from `develop`. Create a release branch named `release/v<major>.<minor>.<patch>` (semantic versioning) for the work in flight.
 2. Run `scripts/build.sh` to generate binaries/docs into `work/` and `dist/`.
-   The build embeds configured sidecar tools such as [Vaultline](https://micwin.github.io/vaultline/) from `sidecars/*.conf`; set `JEFF_VAULTLINE_SOURCE=/path/to/vaultline` to override the default local source path. Build metadata is written to `work/sidecars/<name>/metadata.env` and feeds the downloads table.
-   At runtime, `jeff vl` compares the embedded backpack Vaultline with a local `vaultline` binary from `PATH` and uses the newer semantic version; pass `--use-backpack-version` or `--use-local-version` to force one side for debugging.
+   The build contains only Jeff. `jeff vl` and Jeff's Vaultline-backed features use the installed `vaultline` binary from `PATH`; no embedded copy or version selection is involved. A missing binary is reported when Vaultline is needed, without preventing non-Vaultline commands from starting.
    `scripts/build.sh --install` configures idempotent completion for the invoking
    user's Bash, Zsh, or Fish shell after package installation. Run
    `scripts/build.sh --install-completion` to configure completion without a

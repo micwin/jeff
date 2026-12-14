@@ -38,7 +38,7 @@ Commands:
   codex       Configure Jeff's Codex-backed session
   tmux        Launch the Jeff tmux overlay (requires tmux)
   menu        Manage Jeff's interactive shortcut menu
-  vl          Run embedded Vaultline commands
+  vl          Run installed Vaultline commands
   tmpl        Manage Jeff templates
   migrate     Run Jeff user-data migrations
   agent       Manage Jeff's persistent personal agent memory

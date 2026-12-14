@@ -1,4 +1,4 @@
 # Architecture
 
 Use this floor for Jeff's storage layout, command architecture, release process,
-sidecars, migrations, and operational design decisions.
+external tool integration, migrations, and operational design decisions.

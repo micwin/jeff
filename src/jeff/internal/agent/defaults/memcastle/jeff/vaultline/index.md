@@ -1,7 +1,7 @@
 # Vaultline Infrastructure
 
-Vaultline is embedded in Jeff as a sidecar binary, but Jeff uses the normal
-Vaultline daemon as the runtime process. Jeff registers its encrypted store with
+Vaultline is installed separately and resolved from `PATH` by `jeff vl`.
+Jeff uses the normal Vaultline daemon and registers its encrypted store with
 that daemon instead of managing a separate short-lived daemon.
 
 Jeff's encrypted store lives below this room:

@@ -3,6 +3,7 @@
 ## 1. Environment Setup
 1. Clone the repository and ensure you have Go, Rust, Python, and Node.js toolchains available (versions TBD). `[TODO] pin tool versions`
 2. Run `scripts/bootstrap-dev.sh` to install project-specific dependencies, sync Smokey, and configure the `jeff` [Vaultline](https://micwin.github.io/vaultline/) store.
+   Install the `vaultline` binary separately; Jeff's build does not bundle it.
 3. Configure your shell to load [Vaultline](https://micwin.github.io/vaultline/) secrets (see RUNBOOK.md) before invoking the build or dev commands. `[TODO] document exact vaultline env hooks`
 
 ## 2. Repository Conventions

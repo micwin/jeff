@@ -37,18 +37,6 @@ mark_done() {
   touch "$STATE_DIR/$1.done"
 }
 
-vaultline_version_label() {
-  metadata="$WORK_DIR/sidecars/vaultline/metadata.env"
-  if [ -f "$metadata" ]; then
-    label=$(awk -F= '$1 == "VAULTLINE_VERSION_LABEL" {print substr($0, length($1) + 2)}' "$metadata" | tail -n 1)
-    if [ -n "$label" ]; then
-      printf '%s' "$label"
-      return
-    fi
-  fi
-  printf 'unknown'
-}
-
 ensure_clean_tree() {
   if [ "$(current_branch)" = "$RELEASE_BRANCH" ]; then
     return
@@ -137,7 +125,6 @@ if not highlights:
 print("\n".join(highlights[:5]))
 PY
 )
-  vaultline_label=$(vaultline_version_label)
   cat <<EOF >"$notes_file"
 ---
 layout: page
@@ -153,7 +140,7 @@ $highlights_block
 - [GitHub Release](https://github.com/micwin/jeff/releases/tag/v$RELEASE_VERSION)
 - [Linux binary](https://github.com/micwin/jeff/releases/download/v$RELEASE_VERSION/jeff)
 - [Debian package](https://github.com/micwin/jeff/releases/download/v$RELEASE_VERSION/jeff_${RELEASE_VERSION}_amd64.deb)
-- Bundled [Vaultline](https://micwin.github.io/vaultline/): \`$vaultline_label\`
+- [Vaultline](https://micwin.github.io/vaultline/) must be installed separately.
 
 ## Changes
 
@@ -207,19 +194,17 @@ title: Downloads
 
 Direct links to current and previous builds.
 
-| Version | Binary | Debian | Notes |
-|---------|--------|--------|-------|
+| Version | Binary | Debian | [Vaultline](https://micwin.github.io/vaultline/) | Notes |
+|---------|--------|--------|-------------------|-------|
 EOF
     git add "$downloads_file"
   fi
 
-  vaultline_label=$(vaultline_version_label)
-  python3 - "$downloads_file" "$RELEASE_VERSION" "$vaultline_label" <<'PY'
+  python3 - "$downloads_file" "$RELEASE_VERSION" <<'PY'
 import sys, pathlib
 path = pathlib.Path(sys.argv[1])
 version = sys.argv[2]
-vaultline = sys.argv[3]
-row = f"| v{version} | [Binary](https://github.com/micwin/jeff/releases/download/v{version}/jeff) | [Debian](https://github.com/micwin/jeff/releases/download/v{version}/jeff_{version}_amd64.deb) | `{vaultline}` | [Notes]({{{{ \"/releases/v{version}.html\" | relative_url }}}}) |"
+row = f"| v{version} | [Binary](https://github.com/micwin/jeff/releases/download/v{version}/jeff) | [Debian](https://github.com/micwin/jeff/releases/download/v{version}/jeff_{version}_amd64.deb) | _external_ | [Notes]({{{{ \"/releases/v{version}.html\" | relative_url }}}}) |"
 lines = path.read_text().splitlines()
 try:
     header_idx = next(i for i, line in enumerate(lines) if line.startswith('| Version'))
@@ -235,7 +220,7 @@ if 'Vaultline' not in lines[header_idx]:
         notes_idx = header_cells.index('Notes')
     except ValueError:
         notes_idx = len(header_cells)
-    header_cells.insert(notes_idx, '[Vaultline](https://micwin.github.io/vaultline/)-Version')
+    header_cells.insert(notes_idx, '[Vaultline](https://micwin.github.io/vaultline/)')
     sep_cells.insert(notes_idx, '-------------------')
     migrated = []
     for line in lines[sep_idx+1:]:

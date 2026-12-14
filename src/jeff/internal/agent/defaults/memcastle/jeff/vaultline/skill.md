@@ -2,8 +2,8 @@
 
 ## Human-Readable Description
 
-Use Jeff's embedded Vaultline sidecar to work with Jeff-owned secrets through the
-normal Vaultline daemon. This skill applies whenever Jeff needs credentials for
+Use the separately installed Vaultline executable through `jeff vl` to work
+with Jeff-owned secrets through the normal Vaultline daemon. This skill applies whenever Jeff needs credentials for
 apps, skills, API integrations, reports, or command automation.
 
 ## Skill-Specific Preprompt

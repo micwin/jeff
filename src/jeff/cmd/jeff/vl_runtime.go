@@ -1,3 +1,5 @@
+// vl_runtime.go connects Jeff to a running Vaultline daemon and prepares its
+// encrypted Jeff store; it does not manage or embed the Vaultline executable.
 package main
 
 import (
@@ -15,7 +17,6 @@ import (
 	"strings"
 
 	"jeff/internal/config"
-	"jeff/internal/sidecars"
 )
 
 const (
@@ -47,7 +48,7 @@ func managedVaultlineArgs(ctx context.Context, cc *commandContext, runner *vault
 }
 
 func ensureVaultlineDaemon(ctx context.Context, runner *vaultlineRunner, baseArgs []string) error {
-	if err := runner.Run(ctx, append(baseArgs, "health"), sidecars.Stdio{
+	if err := runner.Run(ctx, append(baseArgs, "health"), vaultlineStdio{
 		Stdout: io.Discard,
 		Stderr: io.Discard,
 	}); err != nil {
@@ -111,7 +112,7 @@ func ensureChatVaultlineStore(ctx context.Context, cc *commandContext) error {
 	if strings.TrimSpace(cfg.Vaultline.Addr) == "" && strings.TrimSpace(cfg.Vaultline.JeffStorePassphrase) == "" {
 		return nil
 	}
-	runner, err := vaultlineRunnerFor(ctx, vaultlineUseAuto)
+	runner, err := vaultlineRunnerFor()
 	if err != nil {
 		return warnChatVaultlineUnavailable(cc, err)
 	}
@@ -158,7 +159,7 @@ func showJeffVaultlineStore(ctx context.Context, runner *vaultlineRunner, baseAr
 }
 
 func addJeffVaultlineStore(ctx context.Context, runner *vaultlineRunner, baseArgs []string, storePath string) error {
-	if err := runner.Run(ctx, append(baseArgs, "store", "add", vaultlineStoreName, storePath), sidecars.Stdio{
+	if err := runner.Run(ctx, append(baseArgs, "store", "add", vaultlineStoreName, storePath), vaultlineStdio{
 		Stdout: io.Discard,
 		Stderr: io.Discard,
 	}); err != nil {
@@ -217,7 +218,7 @@ func assertJeffVaultlineStorePath(info *vaultlineStoreInfo, expected string) err
 }
 
 func unsealJeffVaultlineStore(ctx context.Context, runner *vaultlineRunner, baseArgs []string, passphrase string) error {
-	if err := runner.Run(ctx, append(baseArgs, "store", "unseal", vaultlineStoreName, "--value", passphrase, "--transient"), sidecars.Stdio{
+	if err := runner.Run(ctx, append(baseArgs, "store", "unseal", vaultlineStoreName, "--value", passphrase, "--transient"), vaultlineStdio{
 		Stdout: io.Discard,
 		Stderr: io.Discard,
 	}); err != nil {
@@ -234,14 +235,14 @@ func unsealJeffVaultlineStore(ctx context.Context, runner *vaultlineRunner, base
 }
 
 func promptUnsealJeffVaultlineStore(ctx context.Context, runner *vaultlineRunner, baseArgs []string, cc *commandContext) error {
-	if err := runner.Run(ctx, append(baseArgs, "store", "unseal", vaultlineStoreName), sidecars.Stdio{
+	if err := runner.Run(ctx, append(baseArgs, "store", "unseal", vaultlineStoreName), vaultlineStdio{
 		Stdout: io.Discard,
 		Stderr: io.Discard,
 	}); err == nil {
 		return nil
 	}
 	fmt.Fprintln(cc.stderr, "Jeff Vaultline store is sealed; enter its passphrase to unlock it.")
-	if err := runner.Run(ctx, append(baseArgs, "store", "unseal", vaultlineStoreName, "--prompt-passphrase", "--transient"), sidecars.Stdio{
+	if err := runner.Run(ctx, append(baseArgs, "store", "unseal", vaultlineStoreName, "--prompt-passphrase", "--transient"), vaultlineStdio{
 		Stdin:  cc.stdin,
 		Stdout: cc.stdout,
 		Stderr: cc.stderr,

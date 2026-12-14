@@ -21,7 +21,7 @@ Happy hacking!
 - `jeff menu` gives you a simple, nestable menu for frequently used shell shortcuts.
 - `jeff tmux` launches the overlay with a configurable status bar and lets you pop open the menu via `Ctrl-T` while pair-programming in your favorite TUI editor.
 - `jeff tmpl` lets you list, validate, and render reusable template packages (with shell completion for template names).
-- `jeff vl` runs the newer of bundled or local [Vaultline](https://micwin.github.io/vaultline/), with switches to force either copy.
+- `jeff vl` runs a separately installed [Vaultline](https://micwin.github.io/vaultline/) binary from `PATH`.
 - `jeff init` unpacks Jeff's embedded memory castle and persistent personal-agent defaults into the XDG data directory.
 - `jeff chat` opens the long-lived Jeff agent session for ongoing conversations.
 - `jeff execute` runs Bash-backed user commands stored under Jeff's data directory, with completion for command names.
@@ -34,7 +34,7 @@ Happy hacking!
 ## Downloads
 
 - [Download overview]({{ "/downloads.html" | relative_url }})
-- [Sidecar build details]({{ "/sidecars.html" | relative_url }})
+- [Vaultline integration]({{ "/sidecars.html" | relative_url }})
 - [Storage layout]({{ "/storage.html" | relative_url }})
 - [Specialist backup and recovery]({{ "/specialist-recovery.html" | relative_url }})
 
