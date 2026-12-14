@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -22,6 +23,8 @@ const (
 	specialistTransportCodexCtl = "codex-ctl"
 	specialistTransportEcho     = "echo"
 )
+
+var specialistAliasPattern = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N}._-]*$`)
 
 type specialistConfig struct {
 	Alias       string   `json:"alias"`
@@ -234,7 +237,7 @@ func listSpecialists(ctx *commandContext) ([]specialistConfig, error) {
 }
 
 func loadSpecialist(ctx *commandContext, alias string) (specialistConfig, error) {
-	if !commandNamePattern.MatchString(alias) {
+	if !specialistAliasPattern.MatchString(alias) {
 		return specialistConfig{}, fmt.Errorf("invalid specialist alias %q", alias)
 	}
 	root, err := ctx.store.SpecialistsDir()

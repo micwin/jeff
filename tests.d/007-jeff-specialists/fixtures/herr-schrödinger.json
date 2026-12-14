@@ -1,0 +1,6 @@
+{
+  "alias": "herr-schrödinger",
+  "description": "Unicode alias specialist",
+  "transport": "echo",
+  "target": "herr-schrödinger"
+}

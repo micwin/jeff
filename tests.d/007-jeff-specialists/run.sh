@@ -54,6 +54,8 @@ show_out=$("$JEFF_BIN" --config "$CONFIG_DIR" specialists show gov)
 assert_contains "$show_out" '"target": "governor"' "specialists show emits registry JSON"
 completion_out=$("$JEFF_BIN" --config "$CONFIG_DIR" __complete specialists show g 2>/dev/null)
 assert_contains "$completion_out" "gov" "specialist completion includes alias"
+unicode_show_out=$("$JEFF_BIN" --config "$CONFIG_DIR" specialists show 'herr-schrödinger')
+assert_contains "$unicode_show_out" '"target": "herr-schrödinger"' "specialists accept Unicode aliases"
 
 # Calling a codex-ctl specialist wraps the request and sets JEFF_AGENT_ALIAS.
 : >"$CODEX_CTL_STUB_LOG"
