@@ -1,3 +1,5 @@
+// codex_session.go resolves Jeff's configured native identity and discovers
+// both plain and compressed Codex rollouts without changing session bindings.
 package main
 
 import (
@@ -7,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
 	"jeff/internal/config"
@@ -49,7 +52,7 @@ func resolveLastCodexSessionID() (string, error) {
 			}
 			return walkErr
 		}
-		if entry.IsDir() || filepath.Ext(path) != ".jsonl" {
+		if entry.IsDir() || (!strings.HasSuffix(path, ".jsonl") && !strings.HasSuffix(path, ".jsonl.zst")) {
 			return nil
 		}
 		match := codexSessionIDPattern.FindString(filepath.Base(path))

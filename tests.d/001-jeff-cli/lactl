@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Isolated lactl adapter: exercise Jeff routing without production sessions.
+set -euo pipefail
+
+# Inspection returns only the test binding and the selected native harness.
+case "$*" in
+  'show-policy jeff') printf 'alias: jeff\nsession_key: test:jeff\n'; exit 0 ;;
+  'harness show jeff') printf 'Locked: true\nHarness: %s\nManaged: %s\n' "${LACTL_STUB_HARNESS:-codex}" "${LACTL_STUB_MANAGED:-false}"; exit 0 ;;
+esac
+
+# Coordinator failures must exercise Jeff's existing file-handoff fallback.
+if [[ ${1-} == exec && ${2-} == jeff-coordinator ]]; then
+  printf '%s\n' "$*" >"$SMOKEY_STATE_DIR/lactl-contact-args.log"
+  if [[ ${CODEX_CTL_FAIL:-} == 1 ]]; then
+    printf 'socket: operation not permitted\n' >&2
+    exit 1
+  fi
+  printf 'JEFF_COORDINATOR_STUB_OK\n'
+  exit 0
+fi
+
+# Interactive Jeff launches keep the session, prompt and native exit status.
+if [[ ${1-} == open && ${2-} == jeff ]]; then
+  printf '%s\n' "$*" >>"$SMOKEY_STATE_DIR/lactl-open-args.log"
+  shift 2
+  exec "$CODEX_STUB" --dangerously-bypass-approvals-and-sandbox resume "$LACTL_STUB_SESSION" "$@"
+fi
+printf 'unexpected lactl arguments: %s\n' "$*" >&2
+exit 2

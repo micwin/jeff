@@ -1,11 +1,12 @@
+// memcastle.go exposes offline castle inspection and native-Codex sessions through lactl.
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -390,10 +391,6 @@ func runMemcastleAsk(ctx *commandContext, question string) error {
 	if strings.TrimSpace(sessionID) == "" {
 		return errors.New("no active Jeff session - run 'jeff codex init' first")
 	}
-	codexBinary := cfg.CodexBinary
-	if codexBinary == "" {
-		codexBinary = "codex"
-	}
 	document, err := agent.CastleDocument(ctx.store)
 	if err != nil {
 		return err
@@ -412,8 +409,10 @@ Question:
 Memory castle sources:
 
 %s`, strings.TrimSpace(question), document)
-	args := append(codexYoloArgs(), codexSessionArgs(sessionID, prompt)...)
-	cmd := exec.Command(codexBinary, args...)
+	cmd, err := jeffSessionCommand(context.Background(), sessionID, prompt)
+	if err != nil {
+		return err
+	}
 	cmd.Stdout = ctx.stdout
 	cmd.Stderr = ctx.stderr
 	cmd.Stdin = ctx.stdin
@@ -428,10 +427,6 @@ func runMemcastleCleanup(ctx *commandContext) error {
 	sessionID := configuredCodexSession(cfg)
 	if strings.TrimSpace(sessionID) == "" {
 		return errors.New("no active Jeff session - run 'jeff codex init' first")
-	}
-	codexBinary := cfg.CodexBinary
-	if codexBinary == "" {
-		codexBinary = "codex"
 	}
 	agentDir, err := ctx.store.AgentDir()
 	if err != nil {
@@ -458,8 +453,10 @@ Scope:
 Current memory castle snapshot:
 
 %s`, agentDir, document)
-	args := append(codexYoloArgs(), codexSessionArgs(sessionID, prompt)...)
-	cmd := exec.Command(codexBinary, args...)
+	cmd, err := jeffSessionCommand(context.Background(), sessionID, prompt)
+	if err != nil {
+		return err
+	}
 	cmd.Stdout = ctx.stdout
 	cmd.Stderr = ctx.stderr
 	cmd.Stdin = ctx.stdin

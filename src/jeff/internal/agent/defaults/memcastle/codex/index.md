@@ -21,6 +21,12 @@ process coordination, handoff structure, conflicting agent responsibilities, or
 deciding where findings belong. Do not include secrets or secret values. Do not
 replace persistent session ids.
 
+Use the external `lactl` launcher for specialist calls and policy inspection.
+Its configuration lives under `${XDG_CONFIG_HOME:-$HOME/.config}/lactl/`;
+session ids remain in Vaultline. Jeff uses unmanaged native Codex sessions.
+Do not adopt a managed harness or switch engines as part of a launcher update.
+Harness locks protect session identities across their configured aliases.
+
 Use `jeff specialists archive refresh` to preserve registered specialist
 identities, invocation policies, local transcripts, and non-reproducible
 repository state. Add `--briefs` when enabled specialists should refresh their

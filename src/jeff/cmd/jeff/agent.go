@@ -1,3 +1,4 @@
+// agent.go exposes Jeff memory management and lactl coordinator contact.
 package main
 
 import (
@@ -6,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -180,7 +180,7 @@ func agentContactPrompt(stdinReader io.Reader, args []string) (string, error) {
 }
 
 func runJeffCoordinator(prompt string) (string, error) {
-	command := exec.Command("codex-ctl", "exec", "jeff-coordinator", "--", prompt)
+	command := sessionLauncherCommand("exec", "jeff-coordinator", "--", prompt)
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 	command.Stdout = &stdout

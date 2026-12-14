@@ -3,6 +3,13 @@
 
 set -euo pipefail
 
+# Explicit config forwarding is recorded without exposing any production configuration.
+if [[ ${1-} == "--config" ]]; then
+	[[ -f ${2-} ]]
+	printf '%s\n' "$2" >>"$ARCHIVE_CONFIG_LOG"
+	shift 2
+fi
+
 if [[ ${1-} == "list" ]]; then
 	printf 'castle\ndirty\ngov\ngov-copy\n'
 	exit 0
@@ -10,6 +17,10 @@ fi
 
 if [[ ${1-} == "show-policy" ]]; then
 	alias_name=${2-}
+	if [[ ${ARCHIVE_FAIL_POLICY-} == "$alias_name" ]]; then
+		printf 'synthetic launcher failure\n' >&2
+		exit 3
+	fi
 	case "$alias_name" in
 	castle)
 		printf 'alias: castle\ndescription: Memory Castle tool specialist\nsession_key: ai:codex.context.gov.id\nsandbox: workspace-write\napproval: never\ncd: %s/jeff/memcastle/codex/tools\nenabled: true\nexec_enabled: false\n' \
@@ -21,6 +32,17 @@ if [[ ${1-} == "show-policy" ]]; then
 		printf 'alias: %s\ndescription: Governance specialist\nsession_key: ai:codex.context.gov.id\nsandbox: workspace-write\napproval: never\ncd: %s\nenabled: true\nexec_enabled: %s\n' \
 			"$alias_name" "$ARCHIVE_CLEAN_REPO" "$exec_enabled"
 		;;
+	quoted.name|unquoted)
+		printf 'alias: %s\ndescription: Runtime policy authority\nsession_key: ai:codex.context.gov.id\nsandbox: workspace-write\napproval: never\nadd_dirs:\n  - /archive fixture/runtime\nexec_enabled: true\n' "$alias_name"
+		;;
+	inline|disabled)
+		printf 'Error: alias is disabled in config.\n' >&2
+		exit 2
+		;;
+	restricted)
+		printf 'Error: caller role is not allowed.\n' >&2
+		exit 2
+		;;
 	dirty)
 		printf 'alias: dirty\ndescription: Dirty repository specialist\nsession_key: ai:codex.context.dirty.id\nsandbox: workspace-write\napproval: never\ncd: %s\nenabled: true\n' \
 			"$ARCHIVE_DIRTY_REPO"
@@ -31,10 +53,11 @@ if [[ ${1-} == "show-policy" ]]; then
 fi
 
 if [[ ${1-} == "exec" ]]; then
+	[[ ${ARCHIVE_FAIL_BRIEF-} != "1" ]] || exit 3
 	printf '%s\n' "${2-}" >>"$ARCHIVE_BRIEF_LOG"
 	printf 'Role and continuity brief for %s.\n' "${2-}"
 	exit 0
 fi
 
-printf 'unexpected codex-ctl arguments: %s\n' "$*" >&2
+printf 'unexpected lactl arguments: %s\n' "$*" >&2
 exit 2

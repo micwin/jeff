@@ -1,0 +1,43 @@
+# All recognized TOML alias spellings and policy structure must be recoverable.
+[defaults]
+description = "Inherited descriptor"
+sandbox = "workspace-write"
+approval = "never"
+provider = "default"
+add_dirs = [
+  "/archive fixture/default one",
+  "/archive fixture/default two", # preserve multiline list values
+]
+allowed_callers = ["human", "primary"]
+[defaults.exec]
+enabled = true
+
+[aliases]
+inline = { enabled = false, session = { source = "vaultline", key = "ai:codex.context.gov.id" }, add_dirs = ["/archive fixture/inline"] }
+
+[aliases."quoted.name"] # quoted header and trailing comment
+session = { source = "vaultline", key = "ai:codex.context.gov.id" }
+description = "Configured description differs from runtime authority"
+private_marker = "not-for-registry"
+harness_mcp = { private = { env = { PRIVATE_MARKER = "not-for-registry" } } }
+
+[aliases.unquoted] # previously silently omitted
+session.source = "vaultline"
+session.key = "ai:codex.context.gov.id"
+add_dirs = [
+  "/archive fixture/alias one",
+  "/archive fixture/alias two",
+]
+exec.enabled = false
+
+[aliases.restricted]
+session = { key = "ai:codex.context.gov.id" }
+allowed_callers = ["primary"]
+
+[aliases.disabled]
+enabled = false
+session = { key = "ai:codex.context.gov.id" }
+
+[short_aliases]
+"q.alias" = "quoted.name" # quoted name and trailing comment
+short = "unquoted"

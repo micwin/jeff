@@ -13,7 +13,7 @@ FIXTURES_DIR="$SMOKEY_TEST_DIR/fixtures"
 CODEX_HOME="$SMOKEY_STATE_DIR/codex-home"
 CODEX_STUB="$SMOKEY_STATE_DIR/codex-stub.sh"
 CODEX_STUB_ARGS_FILE="$SMOKEY_STATE_DIR/codex-agent-args.log"
-CODEX_CTL_STUB="$SMOKEY_STATE_DIR/codex-ctl"
+LACTL_STUB="$SMOKEY_STATE_DIR/lactl"
 AGENT_BOOTSTRAP_OUT="$SMOKEY_STATE_DIR/jeff-agent-bootstrap.out"
 CODEX_FORCE_OUT="$SMOKEY_STATE_DIR/jeff-force.out"
 
@@ -34,8 +34,11 @@ export CODEX_HOME
 export CODEX_STUB_ARGS_FILE
 cp "$FIXTURES_DIR/codex_stub.sh" "$CODEX_STUB"
 chmod +x "$CODEX_STUB"
-printf '#!/usr/bin/env bash\nset -euo pipefail\nprintf "%%s\\n" "$*" >"$SMOKEY_STATE_DIR/codex-ctl-args.log"\nif [[ "${CODEX_CTL_FAIL:-}" == "1" ]]; then\n\tprintf "socket: operation not permitted\\n" >&2\n\texit 1\nfi\nprintf "JEFF_COORDINATOR_STUB_OK\\n"\n' >"$CODEX_CTL_STUB"
-chmod +x "$CODEX_CTL_STUB"
+# Launcher fixtures isolate contact and castle prompts from personal sessions.
+cp "$SMOKEY_TEST_ROOT/001-jeff-cli/lactl" "$LACTL_STUB"
+cp "$SMOKEY_TEST_ROOT/001-jeff-cli/vaultline" "$SMOKEY_STATE_DIR/vaultline"
+chmod +x "$LACTL_STUB" "$SMOKEY_STATE_DIR/vaultline"
+export CODEX_STUB
 export PATH="$SMOKEY_STATE_DIR:$PATH"
 
 # Init deploys the embedded memory castle and creates data subdirectories.
@@ -159,6 +162,15 @@ assert_contains "$last_out" "$last_session" "codex init --last reports resolved 
 grep -q "\"session_id\": \"$last_session\"" "$CONFIG_DIR/config.json"
 echo "ok: codex init --last stores resolved session"
 
+# Latest-session discovery must also see compressed native rollouts.
+last_session="22222222-2222-2222-2222-222222222222"
+cp "$SMOKEY_TEST_ROOT/008-jeff-specialist-archive/fixtures/session-dirty.jsonl.zst" "$CODEX_HOME/sessions/2026/05/12/rollout-compressed-$last_session.jsonl.zst"
+touch -t 202605121300 "$CODEX_HOME/sessions/2026/05/12/rollout-compressed-$last_session.jsonl.zst"
+last_out=$("$JEFF_BIN" --config "$CONFIG_DIR" codex init --force --last)
+assert_contains "$last_out" "$last_session" "codex init --last discovers compressed rollouts"
+
+export LACTL_STUB_SESSION="$last_session"
+
 # Memcastle ask forwards a castle-only prompt to the configured Codex session.
 ask_out=$("$JEFF_BIN" --config "$CONFIG_DIR" memcastle ask "where do secrets live?")
 assert_contains "$ask_out" "Memory castle sources:" "memcastle ask sends castle sources"
@@ -188,10 +200,10 @@ assert_contains "$instructions_out" "jeff agent contact" "agent instructions nam
 assert_contains "$instructions_out" "$DATA_DIR/jeff/memcastle/gatehouse/specialists" "agent instructions names fallback room"
 echo "ok: agent instructions explains Jeff contact"
 
-# Agent contact calls the narrow coordinator alias through codex-ctl.
+# Agent contact calls the narrow coordinator alias through lactl.
 contact_out=$("$JEFF_BIN" --config "$CONFIG_DIR" agent contact "Goal: smoke. Need: ok.")
 assert_contains "$contact_out" "JEFF_COORDINATOR_STUB_OK" "agent contact prints coordinator output"
-grep -q "exec jeff-coordinator -- Goal: smoke. Need: ok." "$SMOKEY_STATE_DIR/codex-ctl-args.log"
+grep -q "exec jeff-coordinator -- Goal: smoke. Need: ok." "$SMOKEY_STATE_DIR/lactl-contact-args.log"
 echo "ok: agent contact uses jeff-coordinator"
 
 # If direct contact is blocked, Jeff writes a dated gatehouse handoff.

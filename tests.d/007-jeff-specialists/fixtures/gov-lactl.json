@@ -1,0 +1,7 @@
+{
+  "alias": "gov-lactl",
+  "description": "Governance through the current launcher",
+  "transport": "lactl",
+  "target": "governor",
+  "enabled": true
+}

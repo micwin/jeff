@@ -11,7 +11,9 @@ Welcome to the Jeff CLI project! Jeff is your CLI helper with carefully placed b
 
 1. Install the CLI via `scripts/build.sh --compile` (or grab the .deb package).
 2. Configure your Jeff chat with `jeff codex init --last` or `jeff codex init <session-id>`.
-3. Start your Jeff chat with `jeff chat`.
+3. Keep `lactl`, Codex and Vaultline in `PATH`. The `lactl` alias `jeff` must
+   reference that same existing session and remain on unmanaged native Codex.
+4. Start your Jeff chat with `jeff chat`.
 4. Launch the tmux overlay with `jeff tmux` (Ctrl-T opens the quick menu).
 
 Happy hacking!
@@ -25,7 +27,7 @@ Happy hacking!
 - `jeff init` unpacks Jeff's embedded memory castle and persistent personal-agent defaults into the XDG data directory.
 - `jeff chat` opens the long-lived Jeff agent session for ongoing conversations.
 - `jeff execute` runs Bash-backed user commands stored under Jeff's data directory, with completion for command names.
-- `jeff room` coordinates file-backed specialist rooms and routes prefixed turns through configured `codex-ctl` experts.
+- `jeff room` coordinates file-backed specialist rooms and routes prefixed turns through configured `lactl` experts.
 - `jeff specialists` lists and calls registered specialists through Jeff's generic specialist bridge.
 - `jeff specialists archive` preserves specialist identities, searchable local transcripts, roles, and non-reproducible repository state for successor recovery.
 - `jeff completion` installs command completions for bash, zsh, and fish.

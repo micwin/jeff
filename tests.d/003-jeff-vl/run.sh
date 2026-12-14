@@ -142,6 +142,16 @@ test -f "$DATA_DIR/jeff/memcastle/jeff/vaultline/store/secrets/smokey-test.vlx"
 
 echo "ok: jeff vl keeps managed unseal material in Jeff config"
 
+# Chat routes through an isolated lactl fixture while retaining the real test daemon.
+export SMOKEY_VAULTLINE_BIN="$(command -v vaultline)"
+export LACTL_STUB_SESSION=stub-session
+export CODEX_STUB
+mkdir -p "$SMOKEY_STATE_DIR/jeff-vl-bin"
+cp "$SMOKEY_TEST_ROOT/001-jeff-cli/lactl" "$SMOKEY_STATE_DIR/jeff-vl-bin/lactl"
+cp "$SMOKEY_TEST_DIR/vaultline_proxy.sh" "$SMOKEY_STATE_DIR/jeff-vl-bin/vaultline"
+chmod +x "$SMOKEY_STATE_DIR/jeff-vl-bin/"*
+export PATH="$SMOKEY_STATE_DIR/jeff-vl-bin:$PATH"
+
 # Chat startup must leave Jeff-owned secrets available for the agent session.
 cp "$SMOKEY_TEST_DIR/codex_stub.sh" "$CODEX_STUB"
 chmod +x "$CODEX_STUB"

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Fake codex-ctl transport for Jeff specialist registry tests.
+# Fake lactl transport for Jeff specialist registry tests.
 
 set -euo pipefail
 
-log_file=${CODEX_CTL_STUB_LOG:?}
+log_file=${LACTL_STUB_LOG:?}
 
 if [[ "${1:-}" != "exec" ]]; then
-	printf 'unexpected codex-ctl args: %s\n' "$*" >&2
+	printf 'unexpected lactl args: %s\n' "$*" >&2
 	exit 2
 fi
 

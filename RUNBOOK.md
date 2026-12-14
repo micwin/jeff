@@ -8,6 +8,24 @@ Operational procedures for Jeff. Update this file whenever the release process, 
 3. Verify `smokey --dir tests.d` executes the baseline suites (starting with `tests.d/000-*`). `[TODO] list expected baseline cases`
 4. Review `DEVELOPER.md` and AGENTS.md (if acting as an agent) before first commit.
 
+### Native Codex launcher cutover
+
+- Install `lactl` in the user's `PATH`. Its live policy is stored in
+  `${XDG_CONFIG_HOME:-$HOME/.config}/lactl/sessions.toml`; the existing
+  `CODEX_CTL_CONFIG` override remains supported by the launcher.
+- Keep existing canonical aliases, short aliases, Vaultline key names and session
+  values. A `codex-ctl` transport label in an existing Jeff registry is compatible
+  with `lactl`; no registry identity rewrite is required.
+- `jeff chat`, `jeff memcastle ask` and `jeff memcastle cleanup` verify the Jeff
+  binding before running `lactl open jeff`. They require unmanaged native Codex.
+  Keep `jeff` harness-locked; its restricted `jeff-coordinator` alias remains a
+  separate permission boundary for contact, even though it shares the identity.
+- Verify archive capture and recovery before relying on an archive for rollback.
+  Do not switch a production session to a managed harness during this cutover.
+- A launcher rollback can select the previous Jeff executable while all sessions
+  still use native Codex storage. Keep old configuration compatibility paths and
+  the previous executable until acceptance checks pass.
+
 ## 2. Build & Release Process
 1. Start from `develop`. Create a release branch named `release/v<major>.<minor>.<patch>` (semantic versioning) for the work in flight.
 2. Run `scripts/build.sh` to generate binaries/docs into `work/` and `dist/`.

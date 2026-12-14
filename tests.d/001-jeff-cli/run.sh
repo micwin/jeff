@@ -34,6 +34,14 @@ cp "$SMOKEY_TEST_DIR/codex_stub.sh" "$CODEX_STUB"
 cp "$SMOKEY_TEST_DIR/codex_header.txt" "$CODEX_STUB_DIR/"
 chmod +x "$CODEX_STUB"
 
+# Only state-local launcher and identity fixtures may be used by chat.
+cp "$SMOKEY_TEST_DIR/lactl" "$CODEX_STUB_DIR/lactl"
+cp "$SMOKEY_TEST_DIR/vaultline" "$CODEX_STUB_DIR/vaultline"
+chmod +x "$CODEX_STUB_DIR/lactl" "$CODEX_STUB_DIR/vaultline"
+export PATH="$CODEX_STUB_DIR:$PATH"
+export CODEX_STUB
+export LACTL_STUB_SESSION=stub-session
+
 # Bind the stub session before exercising Codex-backed commands.
 "$JEFF_BIN" --config "$CONFIG_DIR" codex init stub-session --codex-binary "$CODEX_STUB" >/dev/null
 
@@ -122,3 +130,26 @@ if ! grep -q -- '--dangerously-bypass-approvals-and-sandbox' "$CODEX_STUB_ARGS_F
 	exit 1
 fi
 echo "ok: codex calls use YOLO mode"
+
+# A launcher binding mismatch must fail before Codex runs or changes its semaphore.
+if LACTL_STUB_SESSION_MISMATCH=another-session "$JEFF_BIN" --config "$CONFIG_DIR" chat >"$CHAT_FAIL_OUT" 2>&1; then
+  echo "FAIL: chat accepted a different launcher session" >&2
+  exit 1
+fi
+grep -q 'session bindings differ' "$CHAT_FAIL_OUT"
+echo "ok: chat rejects a different persistent identity"
+
+# Engine adoption is a separate operation; neither another engine nor managed Codex is accepted.
+for harness in pi opencode; do
+  if LACTL_STUB_HARNESS="$harness" "$JEFF_BIN" --config "$CONFIG_DIR" chat >"$CHAT_FAIL_OUT" 2>&1; then
+    echo "FAIL: chat accepted an unapproved engine" >&2
+    exit 1
+  fi
+  grep -q 'unmanaged native Codex' "$CHAT_FAIL_OUT"
+done
+if LACTL_STUB_MANAGED=true "$JEFF_BIN" --config "$CONFIG_DIR" chat >"$CHAT_FAIL_OUT" 2>&1; then
+  echo "FAIL: chat accepted managed storage" >&2
+  exit 1
+fi
+grep -q 'unmanaged native Codex' "$CHAT_FAIL_OUT"
+echo "ok: chat remains on unmanaged native Codex"

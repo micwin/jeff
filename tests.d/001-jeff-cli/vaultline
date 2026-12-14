@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Resolve only the synthetic launcher binding; never query a personal daemon.
+set -euo pipefail
+
+# A distinct synthetic ID lets the caller test a rejected binding mismatch.
+if [[ "$*" == 'secret get test:jeff' ]]; then
+  printf '%s\n' "${LACTL_STUB_SESSION_MISMATCH:-$LACTL_STUB_SESSION}"
+  exit 0
+fi
+printf 'unexpected test Vaultline arguments: %s\n' "$*" >&2
+exit 2

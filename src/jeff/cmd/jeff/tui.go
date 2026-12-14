@@ -1,3 +1,5 @@
+// tui.go opens Jeff's persistent native Codex session through lactl and keeps
+// the prompt semaphore, Vaultline preparation and console farewell lifecycle.
 package main
 
 import (
@@ -16,7 +18,12 @@ func newChatCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "chat",
 		Short: "Start the interactive Jeff chat",
-		Args:  cobra.NoArgs,
+		Long: `Open the existing Jeff session with "lactl open jeff".
+
+The lactl alias must match the session configured by "jeff codex init".
+Jeff requires unmanaged native Codex; launcher policy controls permissions,
+working directory, model and browser access. No session is created or rebound.`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, err := commandContextFrom(cmd)
 			if err != nil {
@@ -39,25 +46,18 @@ func runTUI(runCtx context.Context, ctx *commandContext) error {
 		return errors.New("no active Jeff session - run 'jeff codex init' first")
 	}
 
-	codexBinary := cfg.CodexBinary
-	if codexBinary == "" {
-		codexBinary = "codex"
-	}
-
 	if err := ensureChatVaultlineStore(runCtx, ctx); err != nil {
 		return err
 	}
 
-	args := codexYoloArgs(
-		"--search",
-	)
 	resumeArgs, markInjected, err := chatResumeArgs(ctx, sessionID)
 	if err != nil {
 		return err
 	}
-	args = append(args, resumeArgs...)
-
-	cmd := exec.Command(codexBinary, args...)
+	cmd, err := jeffSessionCommand(runCtx, sessionID, resumeArgs...)
+	if err != nil {
+		return err
+	}
 	cmd.Stdout = ctx.stdout
 	cmd.Stderr = ctx.stderr
 	cmd.Stdin = ctx.stdin
@@ -95,7 +95,7 @@ func chatResumeArgs(ctx *commandContext, sessionID string) ([]string, bool, erro
 		return nil, false, err
 	}
 	if injected {
-		return codexSessionArgs(sessionID), false, nil
+		return nil, false, nil
 	}
 	prompt, err := agent.SystemPrompt(ctx.store)
 	if err != nil {
@@ -103,7 +103,7 @@ func chatResumeArgs(ctx *commandContext, sessionID string) ([]string, bool, erro
 	}
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
-		return codexSessionArgs(sessionID), false, nil
+		return nil, false, nil
 	}
-	return codexSessionArgs(sessionID, prompt), true, nil
+	return []string{prompt}, true, nil
 }

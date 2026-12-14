@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -21,6 +20,7 @@ import (
 
 const (
 	specialistTransportCodexCtl = "codex-ctl"
+	specialistTransportLactl    = "lactl"
 	specialistTransportEcho     = "echo"
 )
 
@@ -155,12 +155,12 @@ func callSpecialistByAlias(ctx *commandContext, alias, message string) error {
 func callSpecialist(ctx *commandContext, specialist specialistConfig, message string) (string, error) {
 	transport := specialist.Transport
 	if transport == "" {
-		transport = specialistTransportCodexCtl
+		transport = specialistTransportLactl
 	}
 	prompt := buildSpecialistPrompt(specialist, message)
 	switch transport {
-	case specialistTransportCodexCtl:
-		return callCodexCtlSpecialist(specialist, prompt)
+	case specialistTransportCodexCtl, specialistTransportLactl:
+		return callLactlSpecialist(specialist, prompt)
 	case specialistTransportEcho:
 		return fmt.Sprintf("echo specialist %s\n%s", specialist.Alias, prompt), nil
 	default:
@@ -168,12 +168,12 @@ func callSpecialist(ctx *commandContext, specialist specialistConfig, message st
 	}
 }
 
-func callCodexCtlSpecialist(specialist specialistConfig, prompt string) (string, error) {
+func callLactlSpecialist(specialist specialistConfig, prompt string) (string, error) {
 	target := specialist.Target
 	if target == "" {
 		target = specialist.Alias
 	}
-	cmd := exec.Command("codex-ctl", "exec", target, "--", prompt)
+	cmd := sessionLauncherCommand("exec", target, "--", prompt)
 	if specialist.CWD != "" {
 		cmd.Dir = specialist.CWD
 	}
@@ -185,11 +185,11 @@ func callCodexCtlSpecialist(specialist specialistConfig, prompt string) (string,
 	if err := cmd.Run(); err != nil {
 		msg := strings.TrimSpace(stderr.String())
 		if msg != "" {
-			return "", fmt.Errorf("codex-ctl exec %s failed: %w: %s", target, err, msg)
+			return "", fmt.Errorf("lactl exec %s failed: %w: %s", target, err, msg)
 		}
-		return "", fmt.Errorf("codex-ctl exec %s failed: %w", target, err)
+		return "", fmt.Errorf("lactl exec %s failed: %w", target, err)
 	}
-	return cleanCodexCtlOutput(stdout.String()), nil
+	return cleanSessionOutput(stdout.String()), nil
 }
 
 func buildSpecialistPrompt(specialist specialistConfig, message string) string {
@@ -271,7 +271,7 @@ func loadSpecialistFile(path string) (specialistConfig, error) {
 		return specialistConfig{}, fmt.Errorf("specialist %s has no alias", path)
 	}
 	if specialist.Transport == "" {
-		specialist.Transport = specialistTransportCodexCtl
+		specialist.Transport = specialistTransportLactl
 	}
 	return specialist, nil
 }
